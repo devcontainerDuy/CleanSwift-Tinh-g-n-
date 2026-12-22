@@ -24,6 +24,7 @@ class SystemPreferences(context: Context) {
         return AppPreferences(
             ultraLiteMode = ultraLite,
             autoTrimCacheOnLaunch = prefs.getBoolean(KEY_AUTO_TRIM, true),
+            smartAlertsEnabled = prefs.getBoolean(KEY_SMART_ALERTS, false),
             themeMode = theme,
             lastCleanTimestampMs = prefs.getLong(KEY_LAST_CLEAN, 0L),
             totalFreedBytes = prefs.getLong(KEY_TOTAL_FREED, 0L),
@@ -38,6 +39,16 @@ class SystemPreferences(context: Context) {
 
     fun setAutoTrimOnLaunch(enabled: Boolean) {
         prefs.edit().putBoolean(KEY_AUTO_TRIM, enabled).apply()
+    }
+
+    fun setSmartAlertsEnabled(enabled: Boolean) {
+        prefs.edit().putBoolean(KEY_SMART_ALERTS, enabled).apply()
+    }
+
+    fun getLastAlertTimestampMs(): Long = prefs.getLong(KEY_LAST_ALERT_TS, 0L)
+
+    fun setLastAlertTimestampMs(timestampMs: Long) {
+        prefs.edit().putLong(KEY_LAST_ALERT_TS, timestampMs).apply()
     }
 
     fun setThemeMode(mode: ThemeMode) {
@@ -94,6 +105,8 @@ class SystemPreferences(context: Context) {
         private const val PREFS_NAME = "tinh_gon_prefs"
         private const val KEY_ULTRA_LITE = "ultra_lite_mode"
         private const val KEY_AUTO_TRIM = "auto_trim_cache"
+        private const val KEY_SMART_ALERTS = "smart_alerts_enabled"
+        private const val KEY_LAST_ALERT_TS = "last_alert_ts"
         private const val KEY_THEME = "theme_mode"
         private const val KEY_LAST_CLEAN = "last_clean_ts"
         private const val KEY_TOTAL_FREED = "total_freed_bytes"

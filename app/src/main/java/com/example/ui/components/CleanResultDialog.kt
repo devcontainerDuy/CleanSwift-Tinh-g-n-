@@ -74,8 +74,17 @@ fun CleanResultDialog(
 
                 Spacer(modifier = Modifier.height(14.dp))
 
+                val scopesCount = listOf(result.didCleanStorage, result.didBoostRam, result.cpuOptimized).count { it }
+                val dialogTitle = when {
+                    scopesCount >= 2 -> "Hoàn tất dọn nhanh"
+                    result.didCleanStorage -> "Đã dọn bộ nhớ"
+                    result.didBoostRam -> "Đã giải phóng RAM"
+                    result.cpuOptimized -> "Đã tối ưu CPU"
+                    else -> stringResource(R.string.result_dialog_title)
+                }
+
                 Text(
-                    text = stringResource(R.string.result_dialog_title),
+                    text = dialogTitle,
                     style = MaterialTheme.typography.titleLarge,
                     color = MaterialTheme.colorScheme.onSurface
                 )
@@ -94,34 +103,55 @@ fun CleanResultDialog(
                     modifier = Modifier.fillMaxWidth(),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    ResultStatRow(
-                        icon = Icons.Rounded.DeleteSweep,
-                        tint = semantic.storageAccent,
-                        label = stringResource(R.string.result_storage_freed),
-                        value = FormatUtils.formatBytes(result.bytesFreed)
-                    )
-                    ResultStatRow(
-                        icon = Icons.Rounded.Memory,
-                        tint = MaterialTheme.colorScheme.primary,
-                        label = stringResource(R.string.result_ram_delta),
-                        value = if (result.ramDeltaBytes > 0L) "+${FormatUtils.formatBytes(result.ramDeltaBytes)}" else "Ổn định"
-                    )
-                    ResultStatRow(
-                        icon = Icons.Rounded.Speed,
-                        tint = semantic.cpuAccent,
-                        label = stringResource(R.string.result_files_removed),
-                        value = "${result.filesDeleted} tệp"
-                    )
-                    ResultStatRow(
-                        icon = Icons.Rounded.Thermostat,
-                        tint = when (result.thermalAfter) {
-                            ThermalLevel.HOT -> semantic.heavy
-                            ThermalLevel.WARM -> semantic.moderate
-                            else -> semantic.healthy
-                        },
-                        label = stringResource(R.string.result_thermal_now),
-                        value = FormatUtils.formatTemp(result.tempAfterCelsius)
-                    )
+                    if (result.didCleanStorage) {
+                        ResultStatRow(
+                            icon = Icons.Rounded.DeleteSweep,
+                            tint = semantic.storageAccent,
+                            label = stringResource(R.string.result_storage_freed),
+                            value = FormatUtils.formatBytes(result.bytesFreed)
+                        )
+                        ResultStatRow(
+                            icon = Icons.Rounded.Speed,
+                            tint = semantic.cpuAccent,
+                            label = stringResource(R.string.result_files_removed),
+                            value = "${result.filesDeleted} tệp"
+                        )
+                    }
+                    if (result.didBoostRam) {
+                        ResultStatRow(
+                            icon = Icons.Rounded.Memory,
+                            tint = MaterialTheme.colorScheme.primary,
+                            label = stringResource(R.string.result_ram_delta),
+                            value = if (result.ramDeltaBytes > 0L) "+${FormatUtils.formatBytes(result.ramDeltaBytes)}" else "Ổn định"
+                        )
+                        if (result.ramAfterAvailBytes > 0L) {
+                            ResultStatRow(
+                                icon = Icons.Rounded.Memory,
+                                tint = semantic.healthy,
+                                label = "RAM trống hiện tại",
+                                value = FormatUtils.formatRamMbOrGb(result.ramAfterAvailBytes)
+                            )
+                        }
+                    }
+                    if (result.cpuOptimized) {
+                        val thermalText = when (result.thermalAfter) {
+                            ThermalLevel.COOL -> stringResource(R.string.thermal_cool)
+                            ThermalLevel.NORMAL -> stringResource(R.string.thermal_normal)
+                            ThermalLevel.WARM -> stringResource(R.string.thermal_warm)
+                            ThermalLevel.HOT -> stringResource(R.string.thermal_hot)
+                            ThermalLevel.UNKNOWN -> stringResource(R.string.thermal_unknown)
+                        }
+                        ResultStatRow(
+                            icon = Icons.Rounded.Thermostat,
+                            tint = when (result.thermalAfter) {
+                                ThermalLevel.HOT -> semantic.heavy
+                                ThermalLevel.WARM -> semantic.moderate
+                                else -> semantic.healthy
+                            },
+                            label = stringResource(R.string.result_thermal_now),
+                            value = "${FormatUtils.formatTemp(result.tempAfterCelsius)} • $thermalText"
+                        )
+                    }
                 }
 
                 Spacer(modifier = Modifier.height(20.dp))

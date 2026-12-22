@@ -119,4 +119,99 @@
     <string name="cd_health_ring">Vòng tròn điểm sức khỏe thiết bị</string>
     <string name="cd_status_icon">Biểu tượng trạng thái</string>
     <string name="cd_close_dialog">Đóng hộp thoại</string>
+
+    <!-- Monitor Tab & Charts -->
+    <string name="nav_monitor">Theo dõi</string>
+    <string name="monitor_title">Biểu đồ &amp; Pin</string>
+    <string name="monitor_subtitle">Ghi tối đa 36 mốc gần nhất ngay trên RAM để vẽ siêu nhẹ.</string>
+    <string name="monitor_reset_chart">Đặt lại</string>
+    <string name="monitor_samples_fmt">%1$d mốc đo</string>
+    <string name="monitor_ram_chart_title">Biểu đồ RAM đang dùng (%)</string>
+    <string name="monitor_temp_chart_title">Biểu đồ nhiệt độ pin (°C)</string>
+    <string name="monitor_chart_waiting">Đang thu thập thêm mốc để vẽ đường mượt…</string>
+    <string name="monitor_spike_ram">RAM cao bất thường (≥85%)</string>
+    <string name="monitor_spike_temp">Nhiệt độ cao (≥40°C)</string>
+    <string name="monitor_stat_min">Thấp</string>
+    <string name="monitor_stat_max">Cao</string>
+    <string name="monitor_stat_now">Hiện tại</string>
+    <string name="monitor_chart_cd">Biểu đồ đường theo dõi thông số hệ thống</string>
+
+    <!-- Battery & Charging -->
+    <string name="battery_section_title">Thông số pin &amp; nguồn sạc</string>
+    <string name="battery_status_charging">Đang sạc</string>
+    <string name="battery_status_discharging">Đang xả pin</string>
+    <string name="battery_status_full">Pin đã đầy</string>
+    <string name="battery_status_not_charging">Không sạc</string>
+    <string name="battery_status_unknown">Chưa rõ</string>
+    <string name="battery_source_ac">Sạc AC / Adapter</string>
+    <string name="battery_source_usb">Cổng USB</string>
+    <string name="battery_source_wireless">Sạc không dây</string>
+    <string name="battery_source_dock">Đế sạc</string>
+    <string name="battery_source_battery">Dùng pin</string>
+    <string name="battery_source_unknown">Chưa rõ</string>
+    <string name="battery_health_good">Tốt</string>
+    <string name="battery_health_overheat">Quá nhiệt</string>
+    <string name="battery_health_dead">Hỏng / Chai nặng</string>
+    <string name="battery_health_over_voltage">Điện áp cao</string>
+    <string name="battery_health_failure">Lỗi pin</string>
+    <string name="battery_health_cold">Quá lạnh</string>
+    <string name="battery_health_unknown">Chưa rõ</string>
+    <string name="battery_metric_voltage">Điện áp</string>
+    <string name="battery_metric_current">Dòng vào / ra</string>
+    <string name="battery_metric_power">Công suất</string>
+    <string name="battery_metric_current_avg">Dòng trung bình</string>
+    <string name="battery_metric_temp">Nhiệt độ</string>
+    <string name="battery_metric_health">Sức khỏe pin</string>
+    <string name="battery_metric_tech">Công nghệ</string>
+    <string name="battery_metric_capacity">Dung lượng đo</string>
+    <string name="battery_metric_max_design">Dung lượng thiết kế tối đa</string>
+    <string name="battery_metric_full_est">Dung lượng đầy ước tính</string>
+    <string name="battery_metric_source">Nguồn điện</string>
+    <string name="battery_current_note">Lưu ý: Một số dòng máy hoặc trình giả lập không cung cấp cảm biến dòng điện mA / bộ đếm mAh qua API Android chuẩn.</string>
+
+    <!-- Charging Power/Current Chart -->
+    <string name="monitor_charge_chart_title">Dòng sạc / Công suất</string>
+    <string name="monitor_mode_ma">mA</string>
+    <string name="monitor_mode_w">W</string>
+    <string name="monitor_charge_empty">Thiết bị chưa trả về cảm biến dòng sạc (mA) để vẽ biểu đồ.</string>
+    <string name="monitor_charge_unstable">Dòng sạc dao động mạnh — nên kiểm tra cáp/củ sạc</string>
+    <string name="monitor_charge_weak">Công suất sạc thấp (&lt;2.5 W)</string>
+    <string name="monitor_charge_stable">Nguồn sạc đang ổn định</string>
+
+    <!-- Minimal Expandable Clean Checklist -->
+    <string name="clean_cat_cache">Tập tin bộ nhớ đệm</string>
+    <string name="clean_cat_junk">Tập tin rác</string>
+    <string name="clean_cat_apk">Gói cài đặt</string>
+    <string name="clean_cat_residual">Rác</string>
+    <string name="clean_cat_memory">Bộ nhớ</string>
+    <string name="clean_cat_cpu">Tối ưu CPU</string>
+    <string name="clean_cat_junk_desc">Tệp .tmp, .temp, .log, .bak, .cache, .old, .crash, .dmp trong thư mục bạn chọn.</string>
+    <string name="clean_cat_apk_desc">Các tệp cài đặt .apk, .apks, .xapk còn sót lại trong thư mục bạn chọn.</string>
+    <string name="clean_cat_residual_desc">Tệp tải dở (.part, .crdownload, .download) và tệp rỗng 0B.</string>
+    <string name="clean_cat_saf_prompt">Chọn thư mục (vd: Download) để quét danh mục này mà không cần quyền bộ nhớ toàn máy.</string>
+    <string name="clean_total_cleanable_subtitle">có thể dọn an toàn</string>
+    <string name="clean_action_now">Dọn dẹp</string>
+    <string name="clean_action_with_size">Dọn dẹp %1$s</string>
+    <string name="clean_cd_toggle_expand">Mở rộng chi tiết</string>
+    <string name="clean_cd_toggle_select">Chọn mục dọn</string>
+    <string name="clean_saf_folder_badge">Thư mục: %1$s</string>
+    <string name="clean_section_storage">Dọn bộ nhớ (lưu trữ)</string>
+    <string name="clean_section_tools">Tác vụ riêng biệt</string>
+    <string name="clean_storage_action">Dọn bộ nhớ</string>
+    <string name="clean_storage_action_size">Dọn bộ nhớ %1$s</string>
+    <string name="clean_ram_action">Dọn RAM</string>
+    <string name="clean_cpu_action">Hạ nhiệt</string>
+    <string name="quick_clean_combo_hint">Tổng hợp: Bộ nhớ + RAM + CPU</string>
+
+    <!-- Smart Alerts (WorkManager) -->
+    <string name="settings_smart_alerts_title">Nhắc nhở thông minh</string>
+    <string name="settings_smart_alerts_desc">Kiểm tra định kỳ mỗi 3 giờ (không chạy nền liên tục). Báo nhẹ khi máy ≥42°C, bộ nhớ đầy hoặc RAM thấp.</string>
+    <string name="settings_smart_alerts_on">Đã bật nhắc nhở kiểm tra định kỳ mỗi 3 giờ</string>
+    <string name="settings_smart_alerts_denied">Cần cấp quyền thông báo để nhận nhắc nhở thông minh</string>
+    <string name="alert_channel_name">Cảnh báo sức khỏe máy</string>
+    <string name="alert_channel_desc">Thông báo nhẹ khi nhiệt độ cao, bộ nhớ sắp đầy hoặc RAM yếu.</string>
+    <string name="alert_notif_title">Tinh Gọn • Nhắc nhở nhẹ</string>
+    <string name="alert_msg_temp_high">Máy đang khá nóng (%1$s). Mở Tinh Gọn để hạ nhiệt nhẹ và cho máy nghỉ ngơi nhé.</string>
+    <string name="alert_msg_storage_low">Bộ nhớ trống còn %1$s (%2$d%%). Bạn có thể mở app để dọn tệp rác an toàn.</string>
+    <string name="alert_msg_ram_low">RAM đang chịu tải cao. Nhấn Dọn RAM để giải phóng tiến trình nền nhé.</string>
 </resources>

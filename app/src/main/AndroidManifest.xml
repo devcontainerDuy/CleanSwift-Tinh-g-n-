@@ -4,6 +4,8 @@
 
     <!-- Normal install-time permission (no runtime prompt) to gently trim cached background processes -->
     <uses-permission android:name="android.permission.KILL_BACKGROUND_PROCESSES" />
+    <!-- Optional runtime permission (requested only when user enables smart alerts on Android 13+) -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:allowBackup="true"

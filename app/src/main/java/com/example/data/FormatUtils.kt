@@ -26,6 +26,20 @@ object FormatUtils {
         }
     }
 
+    fun formatCleanSizeVi(bytes: Long): String {
+        val safe = bytes.coerceAtLeast(0L)
+        return when {
+            safe == 0L -> "0,00B"
+            safe >= GB -> "${oneDecimal.format(safe.toDouble() / GB).replace('.', ',')}GB"
+            safe >= MB -> {
+                val mb = safe.toDouble() / MB
+                if (mb >= 100.0) "${mb.toInt()}MB" else "${oneDecimal.format(mb).replace('.', ',')}MB"
+            }
+            safe >= KB -> "${(safe / KB)}KB"
+            else -> "${safe}B"
+        }
+    }
+
     fun formatRamMbOrGb(bytes: Long): String {
         val safe = bytes.coerceAtLeast(0L)
         return if (safe >= GB) {

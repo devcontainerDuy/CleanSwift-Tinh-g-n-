@@ -1,5 +1,10 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -20,6 +25,7 @@ import androidx.compose.material.icons.rounded.AutoDelete
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CleaningServices
 import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -33,11 +39,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.FormatUtils
 import com.example.model.AppPreferences
@@ -52,11 +60,40 @@ fun SettingsScreen(
     preferences: AppPreferences,
     onToggleUltraLite: (Boolean) -> Unit,
     onToggleAutoTrim: (Boolean) -> Unit,
+    onToggleSmartAlerts: (Boolean) -> Unit,
+    onShowMessage: (String) -> Unit,
     onSelectTheme: (ThemeMode) -> Unit,
     onClearHistory: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val semantic = TinhGonTheme.semantic
+    val context = LocalContext.current
+    val deniedMessage = stringResource(R.string.settings_smart_alerts_denied)
+
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            onToggleSmartAlerts(true)
+        } else {
+            onShowMessage(deniedMessage)
+        }
+    }
+
+    val handleSmartAlertsToggle: (Boolean) -> Unit = { nextEnabled ->
+        if (!nextEnabled) {
+            onToggleSmartAlerts(false)
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            onToggleSmartAlerts(true)
+        }
+    }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -107,6 +144,18 @@ fun SettingsScreen(
                         checked = preferences.autoTrimCacheOnLaunch,
                         onCheckedChange = onToggleAutoTrim,
                         testTag = "auto_trim_switch"
+                    )
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = semantic.cardBorder
+                    )
+                    SwitchSettingRow(
+                        icon = Icons.Rounded.NotificationsActive,
+                        title = stringResource(R.string.settings_smart_alerts_title),
+                        description = stringResource(R.string.settings_smart_alerts_desc),
+                        checked = preferences.smartAlertsEnabled,
+                        onCheckedChange = handleSmartAlertsToggle,
+                        testTag = "smart_alerts_switch"
                     )
                 }
             }

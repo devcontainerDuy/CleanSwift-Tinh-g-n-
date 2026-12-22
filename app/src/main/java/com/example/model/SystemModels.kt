@@ -2,6 +2,7 @@ package com.example.model
 
 enum class AppTab {
     DASHBOARD,
+    MONITOR,
     CLEAN,
     SETTINGS
 }
@@ -26,13 +27,25 @@ enum class CpuReadSource(val labelVi: String) {
     PROCESS_ESTIMATE("Tải tiến trình thực tế")
 }
 
+data class SafCategoryBucket(
+    val fileCount: Int = 0,
+    val totalBytes: Long = 0L,
+    val docUris: List<String> = emptyList(),
+    val sampleNames: List<String> = emptyList()
+)
+
 data class SafScanSummary(
     val treeUri: String,
     val folderName: String,
-    val junkFileCount: Int,
-    val junkBytes: Long,
-    val junkDocUris: List<String>
-)
+    val junkBucket: SafCategoryBucket = SafCategoryBucket(),
+    val apkBucket: SafCategoryBucket = SafCategoryBucket(),
+    val residualBucket: SafCategoryBucket = SafCategoryBucket()
+) {
+    val junkFileCount: Int
+        get() = junkBucket.fileCount + apkBucket.fileCount + residualBucket.fileCount
+    val junkBytes: Long
+        get() = junkBucket.totalBytes + apkBucket.totalBytes + residualBucket.totalBytes
+}
 
 data class SystemSnapshot(
     val totalRamBytes: Long = 0L,
@@ -55,6 +68,7 @@ data class SystemSnapshot(
 
     val batteryTempCelsius: Float? = null,
     val thermalLevel: ThermalLevel = ThermalLevel.UNKNOWN,
+    val battery: BatteryTelemetry = BatteryTelemetry(),
 
     val deviceModel: String = "",
     val androidVersionLabel: String = "",
@@ -76,13 +90,31 @@ data class SystemSnapshot(
 }
 
 data class CleanSelection(
-    val includeAppCache: Boolean = true,
-    val includeSafJunk: Boolean = true,
-    val includeRamBoost: Boolean = true,
-    val includeCpuOptimize: Boolean = true
+    val includeAppCache: Boolean = false,
+    val includeSafJunk: Boolean = false,
+    val includeSafApk: Boolean = false,
+    val includeSafResidual: Boolean = false,
+    val includeRamBoost: Boolean = false,
+    val includeCpuOptimize: Boolean = false
 ) {
+    val anySafSelected: Boolean
+        get() = includeSafJunk || includeSafApk || includeSafResidual
+
+    val anyStorageSelected: Boolean
+        get() = includeAppCache || anySafSelected
+
+    val storageSelectedCount: Int
+        get() = listOf(includeAppCache, includeSafJunk, includeSafApk, includeSafResidual).count { it }
+
     val selectedCount: Int
-        get() = listOf(includeAppCache, includeSafJunk, includeRamBoost, includeCpuOptimize).count { it }
+        get() = listOf(
+            includeAppCache,
+            includeSafJunk,
+            includeSafApk,
+            includeSafResidual,
+            includeRamBoost,
+            includeCpuOptimize
+        ).count { it }
 }
 
 data class CleanResult(
@@ -91,6 +123,8 @@ data class CleanResult(
     val ramDeltaBytes: Long,
     val ramBeforeAvailBytes: Long,
     val ramAfterAvailBytes: Long,
+    val didCleanStorage: Boolean,
+    val didBoostRam: Boolean,
     val cpuOptimized: Boolean,
     val tempAfterCelsius: Float?,
     val thermalAfter: ThermalLevel,
@@ -108,9 +142,71 @@ data class CleanHistoryEntry(
 data class AppPreferences(
     val ultraLiteMode: Boolean = false,
     val autoTrimCacheOnLaunch: Boolean = true,
+    val smartAlertsEnabled: Boolean = false,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val lastCleanTimestampMs: Long = 0L,
     val totalFreedBytes: Long = 0L,
     val selectedSafUri: String? = null,
     val history: List<CleanHistoryEntry> = emptyList()
 )
+
+enum class BatteryChargeStatus {
+    CHARGING,
+    DISCHARGING,
+    FULL,
+    NOT_CHARGING,
+    UNKNOWN
+}
+
+enum class BatteryPowerSource {
+    AC,
+    USB,
+    WIRELESS,
+    DOCK,
+    BATTERY,
+    UNKNOWN
+}
+
+enum class BatteryHealthState {
+    GOOD,
+    OVERHEAT,
+    DEAD,
+    OVER_VOLTAGE,
+    FAILURE,
+    COLD,
+    UNKNOWN
+}
+
+data class BatteryTelemetry(
+    val levelPercent: Int = 0,
+    val status: BatteryChargeStatus = BatteryChargeStatus.UNKNOWN,
+    val powerSource: BatteryPowerSource = BatteryPowerSource.UNKNOWN,
+    val health: BatteryHealthState = BatteryHealthState.UNKNOWN,
+    val temperatureCelsius: Float? = null,
+    val voltageMv: Int? = null,
+    val currentNowMa: Int? = null,
+    val currentAverageMa: Int? = null,
+    val powerWatts: Float? = null,
+    val chargeCounterMah: Int? = null,
+    val maxDesignCapacityMah: Int? = null,
+    val estimatedFullCapacityMah: Int? = null,
+    val estimatedHealthPercent: Int? = null,
+    val capacitySourceLabel: String = "",
+    val technology: String = "",
+    val isCharging: Boolean = false
+)
+
+enum class ChargeChartMode {
+    CURRENT_MA,
+    POWER_W
+}
+
+data class MetricSample(
+    val timestampMs: Long,
+    val ramPercent: Float,
+    val tempCelsius: Float?,
+    val currentMa: Int?,
+    val voltageMv: Int?,
+    val powerWatts: Float? = null
+)
+

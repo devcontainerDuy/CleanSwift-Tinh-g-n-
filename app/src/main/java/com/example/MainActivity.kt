@@ -22,9 +22,11 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CleaningServices
+import androidx.compose.material.icons.outlined.ShowChart
 import androidx.compose.material.icons.outlined.Speed
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.ShowChart
 import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material3.CircularProgressIndicator
@@ -63,6 +65,7 @@ import com.example.ui.CleanerViewModel
 import com.example.ui.components.CleanResultDialog
 import com.example.ui.screens.CleanScreen
 import com.example.ui.screens.DashboardScreen
+import com.example.ui.screens.MonitorScreen
 import com.example.ui.screens.SettingsScreen
 import com.example.ui.theme.TinhGonAppTheme
 import kotlinx.coroutines.launch
@@ -103,6 +106,13 @@ private val Destinations = listOf(
         selectedIcon = Icons.Rounded.Speed,
         unselectedIcon = Icons.Outlined.Speed,
         testTag = "nav_dashboard"
+    ),
+    NavDestination(
+        tab = AppTab.MONITOR,
+        labelRes = R.string.nav_monitor,
+        selectedIcon = Icons.Rounded.ShowChart,
+        unselectedIcon = Icons.Outlined.ShowChart,
+        testTag = "nav_monitor"
     ),
     NavDestination(
         tab = AppTab.CLEAN,
@@ -275,18 +285,29 @@ private fun TinhGonApp(viewModel: CleanerViewModel) {
                                     onOptimizeCpu = { viewModel.runTargetedClean(includeCpu = true) }
                                 )
 
+                                AppTab.MONITOR -> MonitorScreen(
+                                    snapshot = state.snapshot,
+                                    samples = state.telemetrySamples,
+                                    chargeChartMode = state.chargeChartMode,
+                                    onSelectChargeChartMode = viewModel::setChargeChartMode,
+                                    onResetCharts = viewModel::clearTelemetrySamples
+                                )
+
                                 AppTab.CLEAN -> CleanScreen(
                                     snapshot = state.snapshot,
                                     selection = state.selection,
                                     hasSafFolder = !state.preferences.selectedSafUri.isNullOrBlank(),
+                                    ultraLiteMode = state.preferences.ultraLiteMode,
                                     isCleaning = state.isCleaning,
                                     onToggleAppCache = viewModel::toggleAppCacheSelection,
                                     onToggleSafJunk = viewModel::toggleSafJunkSelection,
-                                    onToggleRam = viewModel::toggleRamSelection,
-                                    onToggleCpu = viewModel::toggleCpuSelection,
+                                    onToggleSafApk = viewModel::toggleSafApkSelection,
+                                    onToggleSafResidual = viewModel::toggleSafResidualSelection,
                                     onSafFolderPicked = viewModel::onSafFolderPicked,
                                     onClearSafFolder = viewModel::clearSafFolder,
-                                    onCleanSelected = viewModel::runSelectedClean,
+                                    onCleanStorageOnly = viewModel::runStorageClean,
+                                    onBoostRamOnly = { viewModel.runTargetedClean(includeRam = true) },
+                                    onOptimizeCpuOnly = { viewModel.runTargetedClean(includeCpu = true) },
                                     onOpenShortcut = openShortcut
                                 )
 
@@ -295,6 +316,8 @@ private fun TinhGonApp(viewModel: CleanerViewModel) {
                                     preferences = state.preferences,
                                     onToggleUltraLite = viewModel::setUltraLiteMode,
                                     onToggleAutoTrim = viewModel::setAutoTrimOnLaunch,
+                                    onToggleSmartAlerts = viewModel::setSmartAlertsEnabled,
+                                    onShowMessage = viewModel::showSnackMessage,
                                     onSelectTheme = viewModel::setThemeMode,
                                     onClearHistory = viewModel::clearHistory
                                 )
