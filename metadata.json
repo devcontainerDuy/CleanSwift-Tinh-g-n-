@@ -1,0 +1,6 @@
+{
+  "name": "Tinh Gọn",
+  "description": "Ứng dụng dọn rác bộ nhớ đệm, giải phóng RAM và tối ưu CPU siêu nhẹ cho máy yếu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

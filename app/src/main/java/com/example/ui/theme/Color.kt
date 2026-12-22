@@ -1,0 +1,61 @@
+package com.example.ui.theme
+
+import androidx.compose.ui.graphics.Color
+
+// Light palette — Breezy Mint-Slate (crisp, airy, low GPU overdraw)
+val LightBackground = Color(0xFFF3F7F6)
+val LightSurface = Color(0xFFFFFFFF)
+val LightSurfaceVariant = Color(0xFFE8F0EE)
+val LightBorder = Color(0xFFDCE7E4)
+val LightPrimary = Color(0xFF0D9488)
+val LightOnPrimary = Color(0xFFFFFFFF)
+val LightPrimaryContainer = Color(0xFFCCFBF1)
+val LightOnPrimaryContainer = Color(0xFF064E47)
+val LightSecondary = Color(0xFF0F766E)
+val LightOnSecondary = Color(0xFFFFFFFF)
+val LightSecondaryContainer = Color(0xFFE0F2F1)
+val LightOnSecondaryContainer = Color(0xFF134E4A)
+val LightTextPrimary = Color(0xFF0F1F1D)
+val LightTextSecondary = Color(0xFF4B635F)
+
+// Dark palette — Calm Graphite Teal (easy on eyes, OLED-friendly)
+val DarkBackground = Color(0xFF0C1413)
+val DarkSurface = Color(0xFF14201E)
+val DarkSurfaceVariant = Color(0xFF1C2C29)
+val DarkBorder = Color(0xFF253A36)
+val DarkPrimary = Color(0xFF2DD4BF)
+val DarkOnPrimary = Color(0xFF042F2C)
+val DarkPrimaryContainer = Color(0xFF0E4943)
+val DarkOnPrimaryContainer = Color(0xFF99F6E4)
+val DarkSecondary = Color(0xFF5EEAD4)
+val DarkOnSecondary = Color(0xFF042F2C)
+val DarkSecondaryContainer = Color(0xFF183633)
+val DarkOnSecondaryContainer = Color(0xFFCCFBF1)
+val DarkTextPrimary = Color(0xFFEDF6F4)
+val DarkTextSecondary = Color(0xFF9DB6B1)
+
+// Semantic status accents
+val StatusHealthyLight = Color(0xFF059669)
+val StatusHealthyDark = Color(0xFF34D399)
+val StatusHealthyContainerLight = Color(0xFFD1FAE5)
+val StatusHealthyContainerDark = Color(0xFF064E3B)
+
+val StatusModerateLight = Color(0xFFD97706)
+val StatusModerateDark = Color(0xFFFBBF24)
+val StatusModerateContainerLight = Color(0xFFFEF3C7)
+val StatusModerateContainerDark = Color(0xFF5B3403)
+
+val StatusHeavyLight = Color(0xFFDC2626)
+val StatusHeavyDark = Color(0xFFF87171)
+val StatusHeavyContainerLight = Color(0xFFFEE2E2)
+val StatusHeavyContainerDark = Color(0xFF5C1515)
+
+val StatusCpuLight = Color(0xFF0284C7)
+val StatusCpuDark = Color(0xFF38BDF8)
+val StatusCpuContainerLight = Color(0xFFE0F2FE)
+val StatusCpuContainerDark = Color(0xFF0C3B54)
+
+val StatusStorageLight = Color(0xFF4F46E5)
+val StatusStorageDark = Color(0xFF818CF8)
+val StatusStorageContainerLight = Color(0xFFE0E7FF)
+val StatusStorageContainerDark = Color(0xFF252459)
