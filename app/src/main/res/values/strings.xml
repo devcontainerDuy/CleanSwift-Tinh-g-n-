@@ -214,4 +214,17 @@
     <string name="alert_msg_temp_high">Máy đang khá nóng (%1$s). Mở Tinh Gọn để hạ nhiệt nhẹ và cho máy nghỉ ngơi nhé.</string>
     <string name="alert_msg_storage_low">Bộ nhớ trống còn %1$s (%2$d%%). Bạn có thể mở app để dọn tệp rác an toàn.</string>
     <string name="alert_msg_ram_low">RAM đang chịu tải cao. Nhấn Dọn RAM để giải phóng tiến trình nền nhé.</string>
+
+    <!-- Expanded Clean Sub-Items -->
+    <string name="clean_item_action_sub">Dọn dẹp</string>
+    <string name="clean_item_empty_folder">Thư mục rỗng</string>
+    <string name="clean_item_temp_file">Tệp tạm</string>
+    <string name="clean_item_apk_file">Gói cài đặt APK</string>
+    <string name="clean_item_residual_file">Tệp tải dở / 0B</string>
+    <string name="clean_item_empty_note">Chưa phát hiện mục rác nào trong danh mục này.</string>
+    <string name="clean_saf_root_hint">Chọn thư mục từ bộ nhớ máy (/storage/emulated/0/…) an toàn qua trình chọn Android.</string>
+    <string name="clean_cache_empty_note">Bộ nhớ đệm của Tinh Gọn đang sạch.</string>
+    <string name="clean_cache_root_internal">Bộ nhớ đệm nội bộ</string>
+    <string name="clean_cache_root_code">Bộ nhớ mã tạm</string>
+    <string name="clean_cache_root_external">Bộ nhớ đệm ngoài</string>
 </resources>

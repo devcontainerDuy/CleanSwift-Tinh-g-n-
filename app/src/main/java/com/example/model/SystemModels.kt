@@ -27,11 +27,28 @@ enum class CpuReadSource(val labelVi: String) {
     PROCESS_ESTIMATE("Tải tiến trình thực tế")
 }
 
+data class CleanItem(
+    val id: String,
+    val name: String,
+    val subtitle: String,
+    val sizeBytes: Long,
+    val isDirectory: Boolean = false,
+    val isCache: Boolean = false
+)
+
+enum class CleanItemCategory {
+    CACHE,
+    JUNK,
+    APK,
+    RESIDUAL
+}
+
 data class SafCategoryBucket(
     val fileCount: Int = 0,
     val totalBytes: Long = 0L,
     val docUris: List<String> = emptyList(),
-    val sampleNames: List<String> = emptyList()
+    val sampleNames: List<String> = emptyList(),
+    val items: List<CleanItem> = emptyList()
 )
 
 data class SafScanSummary(
@@ -59,6 +76,7 @@ data class SystemSnapshot(
     val availableStorageBytes: Long = 0L,
     val appCacheBytes: Long = 0L,
     val appCacheFileCount: Int = 0,
+    val cacheItems: List<CleanItem> = emptyList(),
 
     val cpuCores: Int = 1,
     val cpuUsagePercent: Int = 0,
@@ -95,8 +113,12 @@ data class CleanSelection(
     val includeSafApk: Boolean = false,
     val includeSafResidual: Boolean = false,
     val includeRamBoost: Boolean = false,
-    val includeCpuOptimize: Boolean = false
+    val includeCpuOptimize: Boolean = false,
+    val excludedItemIds: Set<String> = emptySet()
 ) {
+    fun isItemSelected(categoryChecked: Boolean, itemId: String): Boolean =
+        categoryChecked && itemId !in excludedItemIds
+
     val anySafSelected: Boolean
         get() = includeSafJunk || includeSafApk || includeSafResidual
 

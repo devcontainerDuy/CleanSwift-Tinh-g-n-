@@ -19,6 +19,7 @@ import com.example.model.BatteryChargeStatus
 import com.example.model.BatteryHealthState
 import com.example.model.BatteryPowerSource
 import com.example.model.BatteryTelemetry
+import com.example.model.CleanItem
 import com.example.model.CleanResult
 import com.example.model.CleanSelection
 import com.example.model.CpuReadSource
@@ -86,10 +87,14 @@ class SystemMetricsRepository(private val context: Context) {
             previousSnapshot.totalStorageBytes to previousSnapshot.availableStorageBytes
         }
 
-        val cacheInfo = if (includeStorageScan || previousSnapshot == null) {
+        val cacheResult = if (includeStorageScan || previousSnapshot == null) {
             scanOwnCache()
         } else {
-            previousSnapshot.appCacheFileCount to previousSnapshot.appCacheBytes
+            CacheScanResult(
+                fileCount = previousSnapshot.appCacheFileCount,
+                totalBytes = previousSnapshot.appCacheBytes,
+                items = previousSnapshot.cacheItems
+            )
         }
 
         val cpuReading = readCpuLoad()
@@ -117,7 +122,7 @@ class SystemMetricsRepository(private val context: Context) {
             storageFreeFraction = storageFreeFrac,
             cpuUsagePercent = cpuReading.usagePercent,
             thermalLevel = thermalLevel,
-            cleanableBytes = cacheInfo.second + (safSummary?.junkBytes ?: 0L)
+            cleanableBytes = cacheResult.totalBytes + (safSummary?.junkBytes ?: 0L)
         )
 
         SystemSnapshot(
@@ -129,8 +134,9 @@ class SystemMetricsRepository(private val context: Context) {
             appRamBytes = appRamBytes,
             totalStorageBytes = storagePair.first,
             availableStorageBytes = storagePair.second,
-            appCacheBytes = cacheInfo.second,
-            appCacheFileCount = cacheInfo.first,
+            appCacheBytes = cacheResult.totalBytes,
+            appCacheFileCount = cacheResult.fileCount,
+            cacheItems = cacheResult.items,
             cpuCores = cpuCores,
             cpuUsagePercent = cpuReading.usagePercent,
             cpuSource = cpuReading.source,
@@ -168,7 +174,7 @@ class SystemMetricsRepository(private val context: Context) {
         var filesDeleted = 0
 
         if (selection.includeAppCache) {
-            val cacheResult = clearOwnCache()
+            val cacheResult = clearOwnCache(selection.excludedItemIds)
             bytesFreed += cacheResult.second
             filesDeleted += cacheResult.first
         }
@@ -183,7 +189,7 @@ class SystemMetricsRepository(private val context: Context) {
                 }
                 for (bucket in bucketsToDelete) {
                     if (bucket.docUris.isNotEmpty()) {
-                        val safResult = deleteSafBucket(bucket)
+                        val safResult = deleteSafBucket(bucket, selection.excludedItemIds)
                         bytesFreed += safResult.second
                         filesDeleted += safResult.first
                     }
@@ -258,9 +264,9 @@ class SystemMetricsRepository(private val context: Context) {
 
     suspend fun autoTrimCacheIfNeeded(thresholdBytes: Long = 4L * 1024L * 1024L): Long =
         withContext(Dispatchers.IO) {
-            val (_, currentBytes) = scanOwnCache()
-            if (currentBytes >= thresholdBytes) {
-                clearOwnCache().second
+            val current = scanOwnCache()
+            if (current.totalBytes >= thresholdBytes) {
+                clearOwnCache(emptySet()).second
             } else {
                 0L
             }
@@ -328,25 +334,68 @@ class SystemMetricsRepository(private val context: Context) {
         return roots.distinctBy { it.absolutePath }
     }
 
-    private fun scanOwnCache(): Pair<Int, Long> {
+    private data class CacheScanResult(
+        val fileCount: Int,
+        val totalBytes: Long,
+        val items: List<CleanItem>
+    )
+
+    private fun scanOwnCache(): CacheScanResult {
         var count = 0
         var total = 0L
+        val items = ArrayList<CleanItem>(8)
+
         for (root in getCacheRoots()) {
             if (!root.exists()) continue
-            val (c, b) = measureDirectory(root, maxDepth = 4)
-            count += c
-            total += b
+            val rootLabel = when (root.absolutePath) {
+                appContext.cacheDir.absolutePath -> "Bộ nhớ đệm nội bộ"
+                appContext.externalCacheDir?.absolutePath -> "Bộ nhớ đệm ngoài"
+                else -> "Bộ nhớ mã tạm"
+            }
+            val children = root.listFiles() ?: continue
+            var rootBytes = 0L
+            var rootCount = 0
+            for (child in children) {
+                val (c, b) = if (child.isDirectory) {
+                    measureDirectory(child, maxDepth = 4)
+                } else {
+                    1 to child.length().coerceAtLeast(0L)
+                }
+                if (c > 0 || b > 0L) {
+                    rootCount += c
+                    rootBytes += b
+                    items.add(
+                        CleanItem(
+                            id = child.absolutePath,
+                            name = child.name.ifBlank { rootLabel },
+                            subtitle = "$rootLabel • $c tệp",
+                            sizeBytes = b,
+                            isDirectory = false,
+                            isCache = true
+                        )
+                    )
+                }
+            }
+            count += rootCount
+            total += rootBytes
         }
-        return count to total
+
+        items.sortByDescending { it.sizeBytes }
+        return CacheScanResult(
+            fileCount = count,
+            totalBytes = total,
+            items = items
+        )
     }
 
-    private fun clearOwnCache(): Pair<Int, Long> {
+    private fun clearOwnCache(excludedItemIds: Set<String>): Pair<Int, Long> {
         var deletedCount = 0
         var freedBytes = 0L
         for (root in getCacheRoots()) {
             if (!root.exists()) continue
             val children = root.listFiles() ?: continue
             for (child in children) {
+                if (child.absolutePath in excludedItemIds) continue
                 val (c, b) = deleteRecursivelyWithStats(child)
                 deletedCount += c
                 freedBytes += b
@@ -836,21 +885,22 @@ class SystemMetricsRepository(private val context: Context) {
             val rootName = rootDocId.substringAfterLast(':').substringAfterLast('/').ifBlank { "Thư mục đã chọn" }
 
             val junkUris = ArrayList<String>(16)
-            val junkNames = ArrayList<String>(5)
+            val junkItems = ArrayList<CleanItem>(16)
             var junkBytes = 0L
 
             val apkUris = ArrayList<String>(8)
-            val apkNames = ArrayList<String>(5)
+            val apkItems = ArrayList<CleanItem>(8)
             var apkBytes = 0L
 
             val residualUris = ArrayList<String>(16)
-            val residualNames = ArrayList<String>(5)
+            val residualItems = ArrayList<CleanItem>(16)
             var residualBytes = 0L
 
             var visited = 0
 
-            fun walk(parentDocId: String, depth: Int) {
-                if (depth > 2 || visited >= MAX_SAF_ITEMS) return
+            fun walk(parentDocId: String, parentLabel: String, depth: Int): Int {
+                if (depth > 3 || visited >= MAX_SAF_ITEMS) return 1
+                var childCount = 0
                 val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
                 appContext.contentResolver.query(
                     childrenUri,
@@ -871,56 +921,118 @@ class SystemMetricsRepository(private val context: Context) {
 
                     while (cursor.moveToNext() && visited < MAX_SAF_ITEMS) {
                         visited++
+                        childCount++
                         val docId = if (idIdx >= 0) cursor.getString(idIdx) else continue
                         val name = if (nameIdx >= 0) cursor.getString(nameIdx).orEmpty() else ""
                         val mime = if (mimeIdx >= 0) cursor.getString(mimeIdx).orEmpty() else ""
                         val size = if (sizeIdx >= 0 && !cursor.isNull(sizeIdx)) cursor.getLong(sizeIdx).coerceAtLeast(0L) else 0L
+                        val docUriStr = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString()
 
                         if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                            walk(docId, depth + 1)
+                            val subCount = walk(docId, name.ifBlank { parentLabel }, depth + 1)
+                            if (subCount == 0 && name.isNotBlank()) {
+                                junkUris.add(docUriStr)
+                                junkItems.add(
+                                    CleanItem(
+                                        id = docUriStr,
+                                        name = name,
+                                        subtitle = "Thư mục rỗng",
+                                        sizeBytes = 0L,
+                                        isDirectory = true
+                                    )
+                                )
+                            }
                         } else {
                             val lower = name.lowercase()
-                            val docUriStr = DocumentsContract.buildDocumentUriUsingTree(treeUri, docId).toString()
                             when {
                                 JUNK_EXTENSIONS.any { lower.endsWith(it) } -> {
                                     junkUris.add(docUriStr)
                                     junkBytes += size
-                                    if (junkNames.size < 5) junkNames.add(name)
+                                    junkItems.add(
+                                        CleanItem(
+                                            id = docUriStr,
+                                            name = name.ifBlank { "Tệp rác" },
+                                            subtitle = if (parentLabel.isNotBlank()) "Tệp tạm • $parentLabel" else "Tệp tạm",
+                                            sizeBytes = size
+                                        )
+                                    )
                                 }
                                 APK_EXTENSIONS.any { lower.endsWith(it) } -> {
                                     apkUris.add(docUriStr)
                                     apkBytes += size
-                                    if (apkNames.size < 5) apkNames.add(name)
+                                    apkItems.add(
+                                        CleanItem(
+                                            id = docUriStr,
+                                            name = name.ifBlank { "Gói APK" },
+                                            subtitle = if (parentLabel.isNotBlank()) "Gói cài đặt • $parentLabel" else "Gói cài đặt",
+                                            sizeBytes = size
+                                        )
+                                    )
                                 }
                                 RESIDUAL_EXTENSIONS.any { lower.endsWith(it) } || size == 0L -> {
                                     residualUris.add(docUriStr)
                                     residualBytes += size
-                                    if (residualNames.size < 5) residualNames.add(name)
+                                    residualItems.add(
+                                        CleanItem(
+                                            id = docUriStr,
+                                            name = name.ifBlank { "Tệp tải dở" },
+                                            subtitle = if (size == 0L) "Tệp rỗng 0B" else "Tệp tải dở",
+                                            sizeBytes = size
+                                        )
+                                    )
                                 }
                             }
                         }
                     }
                 }
+                return childCount
             }
 
-            walk(rootDocId, 0)
+            walk(rootDocId, rootName, 0)
+
+            val sortedJunk = junkItems.sortedWith(compareByDescending<CleanItem> { it.sizeBytes }.thenBy { it.isDirectory })
+            val sortedApk = apkItems.sortedByDescending { it.sizeBytes }
+            val sortedResidual = residualItems.sortedByDescending { it.sizeBytes }
+
             SafScanSummary(
                 treeUri = treeUriString,
                 folderName = rootName,
-                junkBucket = SafCategoryBucket(junkUris.size, junkBytes, junkUris, junkNames),
-                apkBucket = SafCategoryBucket(apkUris.size, apkBytes, apkUris, apkNames),
-                residualBucket = SafCategoryBucket(residualUris.size, residualBytes, residualUris, residualNames)
+                junkBucket = SafCategoryBucket(
+                    fileCount = junkUris.size,
+                    totalBytes = junkBytes,
+                    docUris = junkUris,
+                    sampleNames = sortedJunk.take(5).map { it.name },
+                    items = sortedJunk
+                ),
+                apkBucket = SafCategoryBucket(
+                    fileCount = apkUris.size,
+                    totalBytes = apkBytes,
+                    docUris = apkUris,
+                    sampleNames = sortedApk.take(5).map { it.name },
+                    items = sortedApk
+                ),
+                residualBucket = SafCategoryBucket(
+                    fileCount = residualUris.size,
+                    totalBytes = residualBytes,
+                    docUris = residualUris,
+                    sampleNames = sortedResidual.take(5).map { it.name },
+                    items = sortedResidual
+                )
             )
         } catch (_: Exception) {
             null
         }
     }
 
-    private fun deleteSafBucket(bucket: SafCategoryBucket): Pair<Int, Long> {
+    private fun deleteSafBucket(
+        bucket: SafCategoryBucket,
+        excludedItemIds: Set<String>
+    ): Pair<Int, Long> {
         var deleted = 0
         var freed = 0L
         val perFileEst = if (bucket.fileCount > 0) bucket.totalBytes / bucket.fileCount else 0L
         for (docUriStr in bucket.docUris) {
+            if (docUriStr in excludedItemIds) continue
             try {
                 val uri = Uri.parse(docUriStr)
                 var fileSize = perFileEst
@@ -956,7 +1068,7 @@ class SystemMetricsRepository(private val context: Context) {
         // Treat devices <= 2.2 GB RAM as low-RAM friendly devices (catches 1GB, 1.5GB, 2GB phones)
         private const val LOW_RAM_BYTES_CUTOFF = 2_350L * 1024L * 1024L
         private const val FULL_CAPACITY_CACHE_MS = 60_000L
-        private const val MAX_SAF_ITEMS = 400
+        private const val MAX_SAF_ITEMS = 500
         private val JUNK_EXTENSIONS = listOf(".tmp", ".temp", ".log", ".bak", ".cache", ".old", ".crash", ".dmp")
         private val APK_EXTENSIONS = listOf(".apk", ".apks", ".xapk")
         private val RESIDUAL_EXTENSIONS = listOf(".part", ".crdownload", ".download", ".partial")

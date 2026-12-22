@@ -303,6 +303,7 @@ private fun TinhGonApp(viewModel: CleanerViewModel) {
                                     onToggleSafJunk = viewModel::toggleSafJunkSelection,
                                     onToggleSafApk = viewModel::toggleSafApkSelection,
                                     onToggleSafResidual = viewModel::toggleSafResidualSelection,
+                                    onToggleCleanItem = viewModel::toggleCleanItem,
                                     onSafFolderPicked = viewModel::onSafFolderPicked,
                                     onClearSafFolder = viewModel::clearSafFolder,
                                     onCleanStorageOnly = viewModel::runStorageClean,

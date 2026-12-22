@@ -1,5 +1,8 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
@@ -25,13 +28,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.InsertDriveFile
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
+import androidx.compose.material.icons.rounded.Android
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.ArrowDropDown
 import androidx.compose.material.icons.rounded.BatterySaver
 import androidx.compose.material.icons.rounded.BrightnessLow
+import androidx.compose.material.icons.rounded.Cached
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CleaningServices
+import androidx.compose.material.icons.rounded.DeleteOutline
+import androidx.compose.material.icons.rounded.Folder
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Speed
@@ -69,6 +77,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.FormatUtils
 import com.example.data.SystemShortcutType
+import com.example.model.CleanItem
+import com.example.model.CleanItemCategory
 import com.example.model.CleanSelection
 import com.example.model.SafCategoryBucket
 import com.example.model.SystemSnapshot
@@ -93,7 +103,8 @@ fun CleanScreen(
     onToggleSafJunk: () -> Unit,
     onToggleSafApk: () -> Unit,
     onToggleSafResidual: () -> Unit,
-    onSafFolderPicked: (android.net.Uri?) -> Unit,
+    onToggleCleanItem: (CleanItemCategory, String) -> Unit,
+    onSafFolderPicked: (Uri?) -> Unit,
     onClearSafFolder: () -> Unit,
     onCleanStorageOnly: () -> Unit,
     onBoostRamOnly: () -> Unit,
@@ -106,6 +117,19 @@ fun CleanScreen(
         contract = ActivityResultContracts.OpenDocumentTree(),
         onResult = onSafFolderPicked
     )
+    // Open the system folder picker initially at /storage/emulated/0/ (primary external storage)
+    val initialStorageUri = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            runCatching {
+                DocumentsContract.buildDocumentUri(
+                    "com.android.externalstorage.documents",
+                    "primary:"
+                )
+            }.getOrNull()
+        } else {
+            null
+        }
+    }
 
     var expandedRow by remember { mutableStateOf<CleanRowId?>(null) }
     var showShortcuts by remember { mutableStateOf(false) }
@@ -115,23 +139,25 @@ fun CleanScreen(
     val apkBucket = saf?.apkBucket ?: SafCategoryBucket()
     val residualBucket = saf?.residualBucket ?: SafCategoryBucket()
 
-    val selectedStorageBytes = remember(
-        snapshot.appCacheBytes,
-        junkBucket.totalBytes,
-        apkBucket.totalBytes,
-        residualBucket.totalBytes,
-        selection.includeAppCache,
-        selection.includeSafJunk,
-        selection.includeSafApk,
-        selection.includeSafResidual
-    ) {
-        var total = 0L
-        if (selection.includeAppCache) total += snapshot.appCacheBytes
-        if (selection.includeSafJunk) total += junkBucket.totalBytes
-        if (selection.includeSafApk) total += apkBucket.totalBytes
-        if (selection.includeSafResidual) total += residualBucket.totalBytes
-        total
+    fun selectedBytesFor(checked: Boolean, items: List<CleanItem>, fallbackTotal: Long): Long {
+        if (!checked) return 0L
+        if (items.isEmpty()) return fallbackTotal
+        return items.sumOf { if (it.id !in selection.excludedItemIds) it.sizeBytes else 0L }
     }
+
+    val cacheSelectedBytes = remember(snapshot.cacheItems, snapshot.appCacheBytes, selection.includeAppCache, selection.excludedItemIds) {
+        selectedBytesFor(selection.includeAppCache, snapshot.cacheItems, snapshot.appCacheBytes)
+    }
+    val junkSelectedBytes = remember(junkBucket.items, junkBucket.totalBytes, selection.includeSafJunk, selection.excludedItemIds) {
+        selectedBytesFor(selection.includeSafJunk, junkBucket.items, junkBucket.totalBytes)
+    }
+    val apkSelectedBytes = remember(apkBucket.items, apkBucket.totalBytes, selection.includeSafApk, selection.excludedItemIds) {
+        selectedBytesFor(selection.includeSafApk, apkBucket.items, apkBucket.totalBytes)
+    }
+    val residualSelectedBytes = remember(residualBucket.items, residualBucket.totalBytes, selection.includeSafResidual, selection.excludedItemIds) {
+        selectedBytesFor(selection.includeSafResidual, residualBucket.items, residualBucket.totalBytes)
+    }
+    val selectedStorageBytes = cacheSelectedBytes + junkSelectedBytes + apkSelectedBytes + residualSelectedBytes
 
     fun toggleExpand(id: CleanRowId) {
         expandedRow = if (expandedRow == id) null else id
@@ -171,7 +197,7 @@ fun CleanScreen(
                         }
 
                         OutlinedButton(
-                            onClick = { folderPickerLauncher.launch(null) },
+                            onClick = { folderPickerLauncher.launch(initialStorageUri) },
                             shape = RoundedCornerShape(50.dp),
                             contentPadding = PaddingValues(horizontal = 14.dp, vertical = 0.dp),
                             modifier = Modifier
@@ -248,74 +274,102 @@ fun CleanScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         ExpandableCleanRow(
                             title = stringResource(R.string.clean_cat_cache),
-                            sizeText = FormatUtils.formatCleanSizeVi(snapshot.appCacheBytes),
+                            sizeText = FormatUtils.formatCleanSizeVi(
+                                if (selection.includeAppCache) cacheSelectedBytes else snapshot.appCacheBytes
+                            ),
                             checked = selection.includeAppCache,
                             expanded = expandedRow == CleanRowId.CACHE,
                             ultraLiteMode = ultraLiteMode,
-                            detailText = "${stringResource(R.string.clean_cache_desc)} (${snapshot.appCacheFileCount} tệp)",
-                            sampleNames = emptyList(),
+                            items = snapshot.cacheItems,
+                            category = CleanItemCategory.CACHE,
+                            excludedItemIds = selection.excludedItemIds,
+                            emptyNote = stringResource(R.string.clean_cache_empty_note),
+                            needsFolderPrompt = false,
+                            onPickFolder = { folderPickerLauncher.launch(initialStorageUri) },
                             onToggleExpand = { toggleExpand(CleanRowId.CACHE) },
                             onToggleCheck = onToggleAppCache,
+                            onToggleItem = { itemId -> onToggleCleanItem(CleanItemCategory.CACHE, itemId) },
                             rowTestTag = "clean_cache_card"
                         )
                         HairlineInsetDivider()
 
                         ExpandableCleanRow(
                             title = stringResource(R.string.clean_cat_junk),
-                            sizeText = FormatUtils.formatCleanSizeVi(junkBucket.totalBytes),
+                            sizeText = FormatUtils.formatCleanSizeVi(
+                                if (selection.includeSafJunk) junkSelectedBytes else junkBucket.totalBytes
+                            ),
                             checked = selection.includeSafJunk,
                             expanded = expandedRow == CleanRowId.JUNK,
                             ultraLiteMode = ultraLiteMode,
-                            detailText = if (hasSafFolder) {
-                                "${stringResource(R.string.clean_cat_junk_desc)} (${junkBucket.fileCount} tệp)"
+                            items = junkBucket.items,
+                            category = CleanItemCategory.JUNK,
+                            excludedItemIds = selection.excludedItemIds,
+                            emptyNote = if (hasSafFolder) {
+                                stringResource(R.string.clean_item_empty_note)
                             } else {
-                                stringResource(R.string.clean_cat_saf_prompt)
+                                stringResource(R.string.clean_saf_root_hint)
                             },
-                            sampleNames = junkBucket.sampleNames,
+                            needsFolderPrompt = !hasSafFolder,
+                            onPickFolder = { folderPickerLauncher.launch(initialStorageUri) },
                             onToggleExpand = { toggleExpand(CleanRowId.JUNK) },
                             onToggleCheck = {
-                                if (hasSafFolder) onToggleSafJunk() else folderPickerLauncher.launch(null)
+                                if (hasSafFolder) onToggleSafJunk() else folderPickerLauncher.launch(initialStorageUri)
                             },
+                            onToggleItem = { itemId -> onToggleCleanItem(CleanItemCategory.JUNK, itemId) },
                             rowTestTag = "clean_saf_card"
                         )
                         HairlineInsetDivider()
 
                         ExpandableCleanRow(
                             title = stringResource(R.string.clean_cat_apk),
-                            sizeText = FormatUtils.formatCleanSizeVi(apkBucket.totalBytes),
+                            sizeText = FormatUtils.formatCleanSizeVi(
+                                if (selection.includeSafApk) apkSelectedBytes else apkBucket.totalBytes
+                            ),
                             checked = selection.includeSafApk,
                             expanded = expandedRow == CleanRowId.APK,
                             ultraLiteMode = ultraLiteMode,
-                            detailText = if (hasSafFolder) {
-                                "${stringResource(R.string.clean_cat_apk_desc)} (${apkBucket.fileCount} tệp)"
+                            items = apkBucket.items,
+                            category = CleanItemCategory.APK,
+                            excludedItemIds = selection.excludedItemIds,
+                            emptyNote = if (hasSafFolder) {
+                                stringResource(R.string.clean_item_empty_note)
                             } else {
-                                stringResource(R.string.clean_cat_saf_prompt)
+                                stringResource(R.string.clean_saf_root_hint)
                             },
-                            sampleNames = apkBucket.sampleNames,
+                            needsFolderPrompt = !hasSafFolder,
+                            onPickFolder = { folderPickerLauncher.launch(initialStorageUri) },
                             onToggleExpand = { toggleExpand(CleanRowId.APK) },
                             onToggleCheck = {
-                                if (hasSafFolder) onToggleSafApk() else folderPickerLauncher.launch(null)
+                                if (hasSafFolder) onToggleSafApk() else folderPickerLauncher.launch(initialStorageUri)
                             },
+                            onToggleItem = { itemId -> onToggleCleanItem(CleanItemCategory.APK, itemId) },
                             rowTestTag = "clean_apk_card"
                         )
                         HairlineInsetDivider()
 
                         ExpandableCleanRow(
                             title = stringResource(R.string.clean_cat_residual),
-                            sizeText = FormatUtils.formatCleanSizeVi(residualBucket.totalBytes),
+                            sizeText = FormatUtils.formatCleanSizeVi(
+                                if (selection.includeSafResidual) residualSelectedBytes else residualBucket.totalBytes
+                            ),
                             checked = selection.includeSafResidual,
                             expanded = expandedRow == CleanRowId.RESIDUAL,
                             ultraLiteMode = ultraLiteMode,
-                            detailText = if (hasSafFolder) {
-                                "${stringResource(R.string.clean_cat_residual_desc)} (${residualBucket.fileCount} tệp)"
+                            items = residualBucket.items,
+                            category = CleanItemCategory.RESIDUAL,
+                            excludedItemIds = selection.excludedItemIds,
+                            emptyNote = if (hasSafFolder) {
+                                stringResource(R.string.clean_item_empty_note)
                             } else {
-                                stringResource(R.string.clean_cat_saf_prompt)
+                                stringResource(R.string.clean_saf_root_hint)
                             },
-                            sampleNames = residualBucket.sampleNames,
+                            needsFolderPrompt = !hasSafFolder,
+                            onPickFolder = { folderPickerLauncher.launch(initialStorageUri) },
                             onToggleExpand = { toggleExpand(CleanRowId.RESIDUAL) },
                             onToggleCheck = {
-                                if (hasSafFolder) onToggleSafResidual() else folderPickerLauncher.launch(null)
+                                if (hasSafFolder) onToggleSafResidual() else folderPickerLauncher.launch(initialStorageUri)
                             },
+                            onToggleItem = { itemId -> onToggleCleanItem(CleanItemCategory.RESIDUAL, itemId) },
                             rowTestTag = "clean_residual_card"
                         )
                     }
@@ -592,10 +646,15 @@ private fun ExpandableCleanRow(
     checked: Boolean,
     expanded: Boolean,
     ultraLiteMode: Boolean,
-    detailText: String,
-    sampleNames: List<String>,
+    items: List<CleanItem>,
+    category: CleanItemCategory,
+    excludedItemIds: Set<String>,
+    emptyNote: String,
+    needsFolderPrompt: Boolean,
+    onPickFolder: () -> Unit,
     onToggleExpand: () -> Unit,
     onToggleCheck: () -> Unit,
+    onToggleItem: (String) -> Unit,
     rowTestTag: String
 ) {
     val rotation by if (ultraLiteMode) {
@@ -676,43 +735,179 @@ private fun ExpandableCleanRow(
 
         if (ultraLiteMode) {
             if (expanded) {
-                CleanRowDetail(detailText = detailText, sampleNames = sampleNames)
+                CleanRowItemsList(
+                    items = items,
+                    category = category,
+                    categoryChecked = checked,
+                    excludedItemIds = excludedItemIds,
+                    emptyNote = emptyNote,
+                    needsFolderPrompt = needsFolderPrompt,
+                    onPickFolder = onPickFolder,
+                    onToggleItem = onToggleItem
+                )
             }
         } else {
             AnimatedVisibility(visible = expanded) {
-                CleanRowDetail(detailText = detailText, sampleNames = sampleNames)
+                CleanRowItemsList(
+                    items = items,
+                    category = category,
+                    categoryChecked = checked,
+                    excludedItemIds = excludedItemIds,
+                    emptyNote = emptyNote,
+                    needsFolderPrompt = needsFolderPrompt,
+                    onPickFolder = onPickFolder,
+                    onToggleItem = onToggleItem
+                )
             }
         }
     }
 }
 
 @Composable
-private fun CleanRowDetail(
-    detailText: String,
-    sampleNames: List<String>
+private fun CleanRowItemsList(
+    items: List<CleanItem>,
+    category: CleanItemCategory,
+    categoryChecked: Boolean,
+    excludedItemIds: Set<String>,
+    emptyNote: String,
+    needsFolderPrompt: Boolean,
+    onPickFolder: () -> Unit,
+    onToggleItem: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
-            .padding(horizontal = 20.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp)
+            .padding(bottom = 8.dp)
     ) {
-        Text(
-            text = detailText,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        if (sampleNames.isNotEmpty()) {
-            sampleNames.forEach { fileName ->
+        if (items.isEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
                 Text(
-                    text = "• $fileName",
-                    style = MaterialTheme.typography.labelSmall,
+                    text = emptyNote,
+                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                    modifier = Modifier.weight(1f)
+                )
+                if (needsFolderPrompt) {
+                    TextButton(
+                        onClick = onPickFolder,
+                        modifier = Modifier.height(48.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.action_choose_folder),
+                            style = MaterialTheme.typography.labelMedium
+                        )
+                    }
+                }
+            }
+        } else {
+            items.forEach { item ->
+                val itemChecked = categoryChecked && item.id !in excludedItemIds
+                CleanSubItemRow(
+                    item = item,
+                    category = category,
+                    checked = itemChecked,
+                    onToggle = { onToggleItem(item.id) }
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun CleanSubItemRow(
+    item: CleanItem,
+    category: CleanItemCategory,
+    checked: Boolean,
+    onToggle: () -> Unit
+) {
+    val semantic = TinhGonTheme.semantic
+    val selectCd = stringResource(R.string.clean_cd_toggle_select)
+
+    val (icon, iconTint, iconBg) = when {
+        item.isDirectory -> Triple(Icons.Rounded.Folder, semantic.moderate, semantic.moderateContainer)
+        item.isCache -> Triple(Icons.Rounded.Cached, semantic.healthy, semantic.healthyContainer)
+        category == CleanItemCategory.APK -> Triple(
+            Icons.Rounded.Android,
+            MaterialTheme.colorScheme.primary,
+            MaterialTheme.colorScheme.primaryContainer
+        )
+        category == CleanItemCategory.JUNK -> Triple(
+            Icons.AutoMirrored.Rounded.InsertDriveFile,
+            semantic.storageAccent,
+            semantic.storageContainer
+        )
+        else -> Triple(
+            Icons.Rounded.DeleteOutline,
+            MaterialTheme.colorScheme.onSurfaceVariant,
+            MaterialTheme.colorScheme.surfaceVariant
+        )
+    }
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onToggle)
+            .padding(start = 24.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = iconBg,
+            modifier = Modifier.size(42.dp)
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconTint,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = item.name,
+                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = MaterialTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = item.subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Spacer(modifier = Modifier.width(8.dp))
+        if (item.sizeBytes > 0L || !item.isDirectory) {
+            Text(
+                text = FormatUtils.formatCleanSizeVi(item.sizeBytes),
+                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = JetBrainsMono),
+                color = if (checked) {
+                    MaterialTheme.colorScheme.onSurface
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                }
+            )
+        }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .clickable(onClick = onToggle)
+                .semantics { contentDescription = "$selectCd: ${item.name}" },
+            contentAlignment = Alignment.Center
+        ) {
+            CircularCheckIndicator(checked = checked)
         }
     }
 }

@@ -12,6 +12,7 @@ import com.example.model.AppPreferences
 import com.example.model.AppTab
 import com.example.model.ChargeChartMode
 import com.example.model.CleanHistoryEntry
+import com.example.model.CleanItemCategory
 import com.example.model.CleanResult
 import com.example.model.CleanSelection
 import com.example.model.MetricSample
@@ -131,11 +132,18 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
 
     private fun buildAutoSelection(snap: SystemSnapshot, current: CleanSelection): CleanSelection {
         val saf = snap.safSummary
+        val validIds = buildSet {
+            snap.cacheItems.forEach { add(it.id) }
+            saf?.junkBucket?.items?.forEach { add(it.id) }
+            saf?.apkBucket?.items?.forEach { add(it.id) }
+            saf?.residualBucket?.items?.forEach { add(it.id) }
+        }
         return current.copy(
             includeAppCache = snap.appCacheBytes > 0L,
             includeSafJunk = (saf?.junkBucket?.fileCount ?: 0) > 0,
             includeSafApk = (saf?.apkBucket?.fileCount ?: 0) > 0,
-            includeSafResidual = (saf?.residualBucket?.fileCount ?: 0) > 0
+            includeSafResidual = (saf?.residualBucket?.fileCount ?: 0) > 0,
+            excludedItemIds = current.excludedItemIds.intersect(validIds)
         )
     }
 
@@ -292,19 +300,98 @@ class CleanerViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun toggleAppCacheSelection() {
-        _uiState.update { it.copy(selection = it.selection.copy(includeAppCache = !it.selection.includeAppCache)) }
+        _uiState.update { state ->
+            val ids = state.snapshot.cacheItems.map { it.id }.toSet()
+            state.copy(
+                selection = state.selection.copy(
+                    includeAppCache = !state.selection.includeAppCache,
+                    excludedItemIds = state.selection.excludedItemIds - ids
+                )
+            )
+        }
     }
 
     fun toggleSafJunkSelection() {
-        _uiState.update { it.copy(selection = it.selection.copy(includeSafJunk = !it.selection.includeSafJunk)) }
+        _uiState.update { state ->
+            val ids = state.snapshot.safSummary?.junkBucket?.items?.map { it.id }?.toSet().orEmpty()
+            state.copy(
+                selection = state.selection.copy(
+                    includeSafJunk = !state.selection.includeSafJunk,
+                    excludedItemIds = state.selection.excludedItemIds - ids
+                )
+            )
+        }
     }
 
     fun toggleSafApkSelection() {
-        _uiState.update { it.copy(selection = it.selection.copy(includeSafApk = !it.selection.includeSafApk)) }
+        _uiState.update { state ->
+            val ids = state.snapshot.safSummary?.apkBucket?.items?.map { it.id }?.toSet().orEmpty()
+            state.copy(
+                selection = state.selection.copy(
+                    includeSafApk = !state.selection.includeSafApk,
+                    excludedItemIds = state.selection.excludedItemIds - ids
+                )
+            )
+        }
     }
 
     fun toggleSafResidualSelection() {
-        _uiState.update { it.copy(selection = it.selection.copy(includeSafResidual = !it.selection.includeSafResidual)) }
+        _uiState.update { state ->
+            val ids = state.snapshot.safSummary?.residualBucket?.items?.map { it.id }?.toSet().orEmpty()
+            state.copy(
+                selection = state.selection.copy(
+                    includeSafResidual = !state.selection.includeSafResidual,
+                    excludedItemIds = state.selection.excludedItemIds - ids
+                )
+            )
+        }
+    }
+
+    fun toggleCleanItem(category: CleanItemCategory, itemId: String) {
+        _uiState.update { state ->
+            val sel = state.selection
+            val categoryItems = when (category) {
+                CleanItemCategory.CACHE -> state.snapshot.cacheItems
+                CleanItemCategory.JUNK -> state.snapshot.safSummary?.junkBucket?.items.orEmpty()
+                CleanItemCategory.APK -> state.snapshot.safSummary?.apkBucket?.items.orEmpty()
+                CleanItemCategory.RESIDUAL -> state.snapshot.safSummary?.residualBucket?.items.orEmpty()
+            }
+            val categoryIds = categoryItems.map { it.id }.toSet()
+            val isCatChecked = when (category) {
+                CleanItemCategory.CACHE -> sel.includeAppCache
+                CleanItemCategory.JUNK -> sel.includeSafJunk
+                CleanItemCategory.APK -> sel.includeSafApk
+                CleanItemCategory.RESIDUAL -> sel.includeSafResidual
+            }
+
+            val nextChecked: Boolean
+            val nextExcluded: Set<String>
+            if (!isCatChecked) {
+                // Turning one item ON from an unchecked category selects only that item
+                nextChecked = true
+                nextExcluded = (sel.excludedItemIds - itemId) + (categoryIds - itemId)
+            } else if (itemId in sel.excludedItemIds) {
+                nextChecked = true
+                nextExcluded = sel.excludedItemIds - itemId
+            } else {
+                val updated = sel.excludedItemIds + itemId
+                if (categoryIds.isNotEmpty() && categoryIds.all { it in updated }) {
+                    nextChecked = false
+                    nextExcluded = updated - categoryIds
+                } else {
+                    nextChecked = true
+                    nextExcluded = updated
+                }
+            }
+
+            val nextSel = when (category) {
+                CleanItemCategory.CACHE -> sel.copy(includeAppCache = nextChecked, excludedItemIds = nextExcluded)
+                CleanItemCategory.JUNK -> sel.copy(includeSafJunk = nextChecked, excludedItemIds = nextExcluded)
+                CleanItemCategory.APK -> sel.copy(includeSafApk = nextChecked, excludedItemIds = nextExcluded)
+                CleanItemCategory.RESIDUAL -> sel.copy(includeSafResidual = nextChecked, excludedItemIds = nextExcluded)
+            }
+            state.copy(selection = nextSel)
+        }
     }
 
     fun toggleRamSelection() {
